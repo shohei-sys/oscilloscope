@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>理科実験用 音波オシロスコープ＆発振器</title>
+  <style>
+    /* ==========================================================================
+       ベース＆カラー設計（教室プロジェクター・タブレット視認性重視のダークUI）
+       ========================================================================== */
+    :root {
+      --bg-app: #0b1120;
+      --bg-panel: #151e32;
+      --bg-card: #1e293b;
+      --bg-card-hover: #273549;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-cyan-bg: rgba(56, 189, 248, 0.16);
+      --accent-amber: #fbbf24;
+      --accent-amber-bg: rgba(251, 191, 36, 0.16);
+      --accent-emerald: #34d399;
+      --accent-rose: #fb7185;
+      --accent-violet: #a78bfa;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      line-height: 1.4;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      outline: none;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* ==========================================================================
+       ヘッダー
+       ========================================================================== */
+    .app-header {
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .pill-btn:hover {
+      background-color: var(--bg-card-hover);
+    }
+
+    .pill-btn.active-emerald {
+      border-color: var(--accent-emerald);
+      background-color: rgba(52, 211, 153, 0.14);
+      color: #a7f3d0;
+    }
+
+    .pill-btn.help-btn {
+      border-color: rgba(251, 191, 36, 0.5);
+      background-color: rgba(251, 191, 36, 0.14);
+      color: #fde68a;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: var(--accent-emerald);
+    }
+
+    .status-dot.off {
+      background-color: #64748b;
+    }
+
+    /* ==========================================================================
+       メッセージバナー（alertの代替）
+       ========================================================================== */
+    .message-banner {
+      margin: 10px 16px 0;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background-color: rgba(251, 113, 133, 0.15);
+      border: 1px solid var(--accent-rose);
+      color: #fecdd3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .message-banner.hidden {
+      display: none;
+    }
+
+    .message-close {
+      padding: 5px 10px;
+      border-radius: 6px;
+      background-color: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       メインレイアウト（上部：オシロスコープ / 下部：2カラムコントロール）
+       ========================================================================== */
+    .main-container {
+      flex: 1;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 1. 上部：オシロスコープ波形表示エリア */
+    .scope-section {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .scope-top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* 入力ソース切替セグメント */
+    .source-switcher {
+      display: inline-flex;
+      background-color: #090e1a;
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      gap: 4px;
+    }
+
+    .source-btn {
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .source-btn.active {
+      background-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45);
+    }
+
+    .source-btn.active-osc {
+      background-color: #7c3aed;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(124, 58, 237, 0.45);
+    }
+
+    /* 凡例＆ステータス */
+    .scope-legends {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .legend-line-cyan {
+      width: 18px;
+      height: 4px;
+      border-radius: 2px;
+      background-color: var(--accent-cyan);
+    }
+
+    .legend-line-amber {
+      width: 18px;
+      height: 0;
+      border-top: 3px dashed var(--accent-amber);
+    }
+
+    .freeze-indicator {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background-color: rgba(251, 113, 133, 0.2);
+      border: 1px solid var(--accent-rose);
+      color: #fecdd3;
+      font-size: 0.82rem;
+      font-weight: 800;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    /* キャンバスラッパー */
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      min-height: 250px;
+      background-color: #070b14;
+      border-radius: var(--radius-md);
+      border: 2px solid #263349;
+      overflow: hidden;
+    }
+
+    @media (min-width: 768px) {
+      .canvas-wrapper {
+        height: 350px;
+      }
+    }
+
+    canvas#scopeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* キャンバス内オーバーレイ情報（周波数モニター・軸ラベル） */
+    .freq-monitor-box {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background-color: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(4px);
+      border: 1px solid #334155;
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      text-align: right;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .freq-monitor-label {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+      font-weight: 700;
+    }
+
+    .freq-monitor-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .freq-hz-val {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: var(--accent-emerald);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .freq-hz-unit {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .freq-note-badge {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #0f172a;
+      background-color: var(--accent-amber);
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-left: 4px;
+    }
+
+    .axis-y-tag {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background-color: rgba(15, 23, 42, 0.78);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 5px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .axis-y-tag strong {
+      color: var(--accent-cyan);
+    }
+
+    .axis-x-tag {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+      background-color: rgba(15, 23, 42, 0.78);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      pointer-events: none;
+    }
+
+    .axis-x-tag span {
+      color: #e2e8f0;
+    }
+
+    /* オシロスコープ下部クイック操作ボタンバー */
+    .scope-action-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 768px) {
+      .scope-action-bar {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .action-btn {
+      padding: 12px 10px;
+      border-radius: var(--radius-md);
+      font-size: 0.92rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 2px solid transparent;
+    }
+
+    .btn-mic-primary {
+      background-color: #0284c7;
+      color: #fff;
+    }
+    .btn-mic-primary:hover {
+      background-color: #0369a1;
+    }
+    .btn-mic-running {
+      background-color: #334155;
+      border-color: #475569;
+      color: #f8fafc;
+    }
+
+    .btn-freeze {
+      background-color: var(--bg-card);
+      border-color: var(--border-color);
+      color: var(--text-main);
+    }
+    .btn-freeze:hover:not(:disabled) {
+      background-color: var(--bg-card-hover);
+    }
+    .btn-freeze.frozen {
+      background-color: #e11d48;
+      border-color: #fb7185;
+      color: #fff;
+    }
+
+    .btn-pin {
+      background-color: #d97706;
+      color: #fff;
+    }
+    .btn-pin:hover:not(:disabled) {
+      background-color: #b45309;
+    }
+
+    .btn-clear-pin {
+      background-color: var(--bg-card);
+      border-color: var(--border-color);
+      color: var(--text-sub);
+    }
+    .btn-clear-pin:hover:not(:disabled) {
+      background-color: var(--bg-card-hover);
+      color: #fff;
+    }
+
+    /* ==========================================================================
+       2. 下部：コントロールパネル（左：表示・スケール設定 / 右：発振器）
+       ========================================================================== */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 960px) {
+      .controls-grid {
+        grid-template-columns: 360px 1fr;
+      }
+    }
+
+    .panel-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 10px;
+    }
+
+    .panel-title {
+      font-size: 1rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-tag {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .badge-cyan {
+      background-color: var(--accent-cyan-bg);
+      color: var(--accent-cyan);
+    }
+
+    .badge-violet {
+      background-color: rgba(167, 139, 250, 0.18);
+      color: var(--accent-violet);
+    }
+
+    /* スライダー共通デザイン（タブレット操作向けに大きめ） */
+    .slider-group {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .slider-val-pill {
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      color: var(--accent-cyan);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slider-val-pill.violet {
+      color: #c4b5fd;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    input[type="range"].violet-slider::-webkit-slider-thumb {
+      background: #8b5cf6;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    input[type="range"].violet-slider::-moz-range-thumb {
+      background: #8b5cf6;
+    }
+
+    .slider-hints {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-sub);
+    }
+
+    /* トリガー切替行 */
+    .toggle-row {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .toggle-switch-btn {
+      min-width: 68px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      background-color: #0284c7;
+      color: #fff;
+    }
+
+    .toggle-switch-btn.off {
+      background-color: #334155;
+      color: var(--text-sub);
+    }
+
+    .reset-small-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-sub);
+    }
+    .reset-small-btn:hover {
+      color: #fff;
+      background-color: var(--bg-card-hover);
+    }
+
+    /* ==========================================================================
+       発振器（ファンクションジェネレーター）専用コントロール
+       ========================================================================== */
+    .osc-top-controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .osc-top-controls {
+        grid-template-columns: 200px 1fr;
+      }
+    }
+
+    /* 発振器 再生/停止ビッグボタン */
+    .osc-play-btn {
+      border-radius: var(--radius-md);
+      padding: 14px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      color: #ffffff;
+      border: 2px solid #8b5cf6;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+      min-height: 92px;
+    }
+
+    .osc-play-btn:hover {
+      background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+    }
+
+    .osc-play-btn.playing {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      border-color: #fb7185;
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4);
+    }
+
+    .osc-play-sub {
+      font-size: 0.74rem;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+
+    /* 周波数微調整ボタン行 */
+    .freq-fine-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .fine-btn {
+      padding: 9px 4px;
+      border-radius: 8px;
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .fine-btn:hover {
+      background-color: #273549;
+      border-color: #8b5cf6;
+    }
+
+    /* 周波数・音階プリセットグリッド */
+    .preset-section-label {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .octave-presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .preset-btn {
+      padding: 9px 6px;
+      border-radius: 9px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .preset-btn:hover {
+      background-color: var(--bg-card-hover);
+      border-color: #8b5cf6;
+    }
+
+    .preset-btn.active-freq {
+      background-color: rgba(139, 92, 246, 0.25);
+      border-color: #a78bfa;
+      color: #ede9fe;
+    }
+
+    .scale-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    @media (min-width: 640px) {
+      .scale-presets {
+        grid-template-columns: repeat(8, 1fr);
+      }
+    }
+
+    .scale-btn {
+      padding: 9px 2px;
+      border-radius: 9px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .scale-btn:hover {
+      background-color: var(--bg-card-hover);
+      border-color: #8b5cf6;
+    }
+
+    .scale-btn.active-freq {
+      background-color: rgba(139, 92, 246, 0.28);
+      border-color: #a78bfa;
+    }
+
+    .scale-name {
+      font-size: 0.88rem;
+      font-weight: 900;
+    }
+
+    .scale-hz {
+      font-size: 0.66rem;
+      color: var(--text-sub);
+    }
+
+    /* 音色（波形・楽器）グリッド */
+    .timbre-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 640px) {
+      .timbre-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .timbre-btn {
+      padding: 10px 8px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-card);
+      border: 2px solid var(--border-color);
+      color: var(--text-main);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .timbre-btn:hover {
+      background-color: var(--bg-card-hover);
+    }
+
+    .timbre-btn.active {
+      background-color: rgba(139, 92, 246, 0.22);
+      border-color: #a78bfa;
+      box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.3);
+    }
+
+    .timbre-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 800;
+    }
+
+    .timbre-desc {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+      line-height: 1.25;
+    }
+
+    .timbre-btn.active .timbre-desc {
+      color: #ddd6fe;
+    }
+
+    /* ==========================================================================
+       実験ガイドモーダル
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      max-width: 600px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 10px;
+    }
+
+    .guide-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      line-height: 1.55;
+    }
+
+    .guide-box h4 {
+      font-size: 0.92rem;
+      margin-bottom: 4px;
+      color: var(--accent-cyan);
+    }
+
+    .guide-box.amber h4 {
+      color: var(--accent-amber);
+    }
+
+    .guide-box.violet h4 {
+      color: var(--accent-violet);
+    }
+
+    .modal-close-btn {
+      align-self: flex-end;
+      padding: 10px 22px;
+      border-radius: var(--radius-md);
+      background-color: #0284c7;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       ヘッダー
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12h3l3-8 4 16 3-11 2 3h5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">理科実験：音波オシロスコープ＆発振器</div>
+        <div class="brand-sub">中学1年 理科「音の性質」— 振幅（大きさ）・振動数（高さ）・音色（波形）</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button id="toggleFreqDisplayBtn" type="button" class="pill-btn active-emerald">
+        <span id="freqDot" class="status-dot"></span>
+        <span>Hz・音階表示: <strong id="freqDisplayStateText">ON</strong></span>
+      </button>
+
+      <button id="openGuideBtn" type="button" class="pill-btn help-btn">
+        <span>📘 授業・実験のヒント</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- エラー・注意バナー（alert不使用） -->
+  <div id="messageBanner" class="message-banner hidden" role="alert">
+    <span id="messageBannerText">メッセージ</span>
+    <button id="closeBannerBtn" type="button" class="message-close">閉じる</button>
+  </div>
+
+  <!-- ========================================================================
+       メインコンテンツ
+       ======================================================================== -->
+  <main class="main-container">
+
+    <!-- 1. 上部：オシロスコープ波形表示エリア -->
+    <section class="scope-section" aria-label="オシロスコープ波形画面">
+      <div class="scope-top-bar">
+        <!-- 入力ソース切替（マイク入力 vs 発振器モニター） -->
+        <div class="source-switcher" role="group" aria-label="観測する音の切り替え">
+          <button id="sourceMicBtn" type="button" class="source-btn active">
+            <span>🎤 マイク入力</span>
+          </button>
+          <button id="sourceOscBtn" type="button" class="source-btn">
+            <span>🎛️ 発振器モニター（内部出力）</span>
+          </button>
+        </div>
+
+        <!-- 凡例・状態表示 -->
+        <div class="scope-legends">
+          <div class="legend-chip">
+            <span class="legend-line-cyan"></span>
+            <span id="activeWaveLabel">現在の波形（マイク）</span>
+          </div>
+          <div id="refLegendChip" class="legend-chip hidden">
+            <span class="legend-line-amber"></span>
+            <span style="color: #fde68a;">基準波形（記録済み）</span>
+          </div>
+          <div id="freezeBadge" class="freeze-indicator hidden">
+            ⏸ 一時停止中
+          </div>
+        </div>
+      </div>
+
+      <!-- 波形キャンバス -->
+      <div class="canvas-wrapper">
+        <canvas id="scopeCanvas"></canvas>
+
+        <!-- 周波数・音名モニター -->
+        <div id="freqMonitorBox" class="freq-monitor-box">
+          <div id="freqMonitorSubLabel" class="freq-monitor-label">推定振動数（マイク）</div>
+          <div class="freq-monitor-main">
+            <span id="freqDisplayValue" class="freq-hz-val">---</span>
+            <span class="freq-hz-unit">Hz</span>
+            <span id="noteDisplayValue" class="freq-note-badge">--</span>
+          </div>
+        </div>
+
+        <!-- 縦軸ラベル -->
+        <div class="axis-y-tag" aria-hidden="true">
+          <span>大</span>
+          <strong>振</strong>
+          <strong>幅</strong>
+          <span>↓</span>
+          <span>小</span>
+        </div>
+
+        <!-- 横軸ラベル -->
+        <div class="axis-x-tag">
+          時間経過 →（1マス: <span id="msPerDivText">2.0</span> ms）
+        </div>
+      </div>
+
+      <!-- オシロスコープ主要アクションボタン -->
+      <div class="scope-action-bar">
+        <button id="micStartStopBtn" type="button" class="action-btn btn-mic-primary">
+          <span id="micBtnIcon">▶</span>
+          <span id="micBtnText">マイク測定開始</span>
+        </button>
+
+        <button id="freezeBtn" type="button" class="action-btn btn-freeze">
+          <span id="freezeBtnIcon">⏸</span>
+          <span id="freezeBtnText">一時停止</span>
+        </button>
+
+        <button id="recordRefBtn" type="button" class="action-btn btn-pin">
+          <span>📌 基準波形を記録</span>
+        </button>
+
+        <button id="clearRefBtn" type="button" class="action-btn btn-clear-pin" disabled>
+          <span>🗑️ 基準を消去</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 下部：コントロールパネル（左：表示スケール / 右：発振器） -->
+    <div class="controls-grid">
+
+      <!-- 左カラム：オシロスコープ表示・スケール設定 -->
+      <section class="panel-card" aria-label="波形表示スケール設定">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span>📐 波形の表示調整</span>
+            <span class="badge-tag badge-cyan">オシロスコープ</span>
+          </h2>
+          <button id="resetScopeSettingsBtn" type="button" class="reset-small-btn">標準に戻す</button>
+        </div>
+
+        <!-- 時間軸ズーム（横軸） -->
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="timeZoomSlider">横軸ズーム（時間の拡大）</label>
+            <span id="timeZoomValText" class="slider-val-pill">標準 (2.0x)</span>
+          </div>
+          <input id="timeZoomSlider" type="range" min="1" max="6" step="0.5" value="2" />
+          <div class="slider-hints">
+            <span>広く見る（波が多い）</span>
+            <span>拡大（波の幅を広げる）</span>
+          </div>
+        </div>
+
+        <!-- 縦軸ズーム（感度・振幅） -->
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="ampZoomSlider">縦軸ズーム（振幅の拡大）</label>
+            <span id="ampZoomValText" class="slider-val-pill">1.5倍</span>
+          </div>
+          <input id="ampZoomSlider" type="range" min="0.5" max="5" step="0.25" value="1.5" />
+          <div class="slider-hints">
+            <span>大きい音用</span>
+            <span>小さい音用</span>
+          </div>
+        </div>
+
+        <!-- トリガー同期 ON/OFF -->
+        <div class="toggle-row">
+          <div>
+            <div style="font-size: 0.88rem; font-weight: 800;">トリガー同期（波の整列）</div>
+            <div style="font-size: 0.74rem; color: var(--text-sub);">波の立ち上がりをそろえて静止させます</div>
+          </div>
+          <button id="triggerToggleBtn" type="button" class="toggle-switch-btn">ON</button>
+        </div>
+
+        <!-- 授業観察ミニメモ -->
+        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; padding: 10px 12px; font-size: 0.78rem; color: #cbd5e1; line-height: 1.5;">
+          <strong style="color: var(--accent-cyan);">💡 比較のコツ：</strong><br>
+          基準の音を出して<strong>「📌 基準波形を記録」</strong>を押すとオレンジ色の破線で残ります。その後、音量・高さ・音色を変えると違いが一目で分かります！
+        </div>
+      </section>
+
+      <!-- 右カラム：発振器（ファンクションジェネレーター） -->
+      <section class="panel-card" aria-label="発振器コントロール">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span>🔊 発振器（音をつくる）</span>
+            <span class="badge-tag badge-violet">ファンクションジェネレーター</span>
+          </h2>
+          <span style="font-size: 0.75rem; color: var(--text-sub);">スピーカー出力＆内部モニター対応</span>
+        </div>
+
+        <!-- 再生/停止ボタン ＆ 音量スライダー -->
+        <div class="osc-top-controls">
+          <button id="oscPlayStopBtn" type="button" class="osc-play-btn">
+            <span id="oscPlayIcon" style="font-size: 1.35rem;">▶ 音を出す</span>
+            <span id="oscPlaySub" class="osc-play-sub">タップして発振開始</span>
+          </button>
+
+          <div class="slider-group" style="justify-content: center;">
+            <div class="slider-label-row">
+              <label for="oscVolumeSlider">音の大きさ（音量・振幅）</label>
+              <span id="oscVolumeValText" class="slider-val-pill violet">50%</span>
+            </div>
+            <input id="oscVolumeSlider" class="violet-slider" type="range" min="0" max="100" step="1" value="50" />
+            <div class="slider-hints">
+              <span>0%（無音・振幅0）</span>
+              <span>50%（標準）</span>
+              <span>100%（大・振幅大）</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 周波数（高さ）調整スライダー ＆ 微調整 -->
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="oscFreqSlider">音の高さ（振動数・周波数）</label>
+            <span id="oscFreqValText" class="slider-val-pill violet">440 Hz（ラ4）</span>
+          </div>
+          <input id="oscFreqSlider" class="violet-slider" type="range" min="100" max="2000" step="1" value="440" />
+          <div class="freq-fine-row">
+            <button type="button" class="fine-btn" data-freq-delta="-10">-10 Hz</button>
+            <button type="button" class="fine-btn" data-freq-delta="-1">-1 Hz</button>
+            <button type="button" class="fine-btn" data-freq-delta="1">+1 Hz</button>
+            <button type="button" class="fine-btn" data-freq-delta="10">+10 Hz</button>
+          </div>
+        </div>
+
+        <!-- 周波数・音階プリセット -->
+        <div>
+          <div class="preset-section-label">
+            <span>よく使う振動数（オクターブ比較・ドレミ音階）</span>
+          </div>
+          <div class="octave-presets">
+            <button type="button" class="preset-btn" data-preset-freq="220">220Hz（低いラ）</button>
+            <button type="button" class="preset-btn active-freq" data-preset-freq="440">440Hz（基準のラ・音叉）</button>
+            <button type="button" class="preset-btn" data-preset-freq="880">880Hz（1オクターブ高いラ）</button>
+          </div>
+          <div class="scale-presets">
+            <button type="button" class="scale-btn" data-preset-freq="262">
+              <span class="scale-name">ド</span>
+              <span class="scale-hz">262Hz</span>
+            </button>
+            <button type="button" class="scale-btn" data-preset-freq="294">
+              <span class="scale-name">レ</span>
+              <span class="scale-hz">294Hz</span>
+            </button>
+            <button type="button" class="scale-btn" data-preset-freq="330">
+              <span class="scale-name">ミ</span>
+              <span class="scale-hz">330Hz</span>
+            </button>
+            <button type="button" class="scale-btn" data-preset-freq="349">
+              <span class="scale-name">ファ</span>
+              <span class="scale-hz">349Hz</span>
+            </button>
+            <button type="button" class="scale-btn" data-preset-freq="392">
+              <span class="scale-name">ソ</span>
+              <span class="scale-hz">392Hz</span>
+            </button>
+            <button type="button" class="scale-btn active-freq" data-preset-freq="440">
+              <span class="scale-name">ラ</span>
+              <span class="scale-hz">440Hz</span>
+            </button>
+            <button type="button" class="scale-btn" data-preset-freq="494">
+              <span class="scale-name">シ</span>
+              <span class="scale-hz">494Hz</span>
+            </button>
+            <button type="button" class="scale-btn" data-preset-freq="523">
+              <span class="scale-name">高いド</span>
+              <span class="scale-hz">523Hz</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 音色（波形・楽器プリセット）選択 -->
+        <div>
+          <div class="preset-section-label">
+            <span>音色（ねいろ）の選択 — 同じ高さ・大きさでも「波の形」が変わる！</span>
+          </div>
+          <div class="timbre-grid" id="timbreGrid">
+            <!-- 基本4波形 -->
+            <button type="button" class="timbre-btn active" data-timbre="sine">
+              <div class="timbre-top">
+                <span>〰️ 正弦波</span>
+                <span style="font-size:0.68rem; color:#94a3b8;">基本</span>
+              </div>
+              <div class="timbre-desc">おんさ・時報のような澄んだ純音</div>
+            </button>
+
+            <button type="button" class="timbre-btn" data-timbre="triangle">
+              <div class="timbre-top">
+                <span>📐 三角波</span>
+                <span style="font-size:0.68rem; color:#94a3b8;">基本</span>
+              </div>
+              <div class="timbre-desc">角ばった山と谷・柔らかい音</div>
+            </button>
+
+            <button type="button" class="timbre-btn" data-timbre="sawtooth">
+              <div class="timbre-top">
+                <span>🪚 のこぎり波</span>
+                <span style="font-size:0.68rem; color:#94a3b8;">基本</span>
+              </div>
+              <div class="timbre-desc">斜めに上がり急降下・鋭い音</div>
+            </button>
+
+            <button type="button" class="timbre-btn" data-timbre="square">
+              <div class="timbre-top">
+                <span>🔲 矩形波</span>
+                <span style="font-size:0.68rem; color:#94a3b8;">基本</span>
+              </div>
+              <div class="timbre-desc">四角い凹凸・ブザーやゲーム音</div>
+            </button>
+
+            <!-- 楽器倍音合成プリセット -->
+            <button type="button" class="timbre-btn" data-timbre="recorder">
+              <div class="timbre-top">
+                <span>🪈 リコーダー風</span>
+                <span style="font-size:0.68rem; color:#c4b5fd;">楽器</span>
+              </div>
+              <div class="timbre-desc">基音中心で少し倍音を含む丸い波</div>
+            </button>
+
+            <button type="button" class="timbre-btn" data-timbre="violin">
+              <div class="timbre-top">
+                <span>🎻 バイオリン風</span>
+                <span style="font-size:0.68rem; color:#c4b5fd;">楽器</span>
+              </div>
+              <div class="timbre-desc">豊かな倍音による細かいギザギザ波</div>
+            </button>
+
+            <button type="button" class="timbre-btn" data-timbre="clarinet">
+              <div class="timbre-top">
+                <span>🎷 クラリネット風</span>
+                <span style="font-size:0.68rem; color:#c4b5fd;">楽器</span>
+              </div>
+              <div class="timbre-desc">奇数倍音が強い特徴的な台形に近い波</div>
+            </button>
+
+            <button type="button" class="timbre-btn" data-timbre="piano">
+              <div class="timbre-top">
+                <span>🎹 ピアノ風</span>
+                <span style="font-size:0.68rem; color:#c4b5fd;">楽器</span>
+              </div>
+              <div class="timbre-desc">弦の響きを再現した複雑な複合波</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       実験のヒント モーダル
+       ======================================================================== -->
+  <div id="guideModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="guideTitle" style="font-size: 1.05rem; font-weight: 800;">📘 中学1年理科「音の性質」実験ガイド</h3>
+        <button id="closeGuideTopBtn" type="button" style="background:none; color:#94a3b8; font-size:1.2rem; padding:4px 8px;">✕</button>
+      </div>
+
+      <div class="guide-box">
+        <h4>① 音の大きさ ＝ 振幅（しんぷく）</h4>
+        発振器の周波数を「440Hz」のまま固定し、<strong>「音の大きさ（音量）」</strong>スライダーを動かしてみましょう。波の横幅（数）は変わらず、中心線からの高さ（<strong>振幅</strong>）だけが大きく・小さくなります。
+      </div>
+
+      <div class="guide-box amber">
+        <h4>② 音の高さ ＝ 振動数（しんどうすう）</h4>
+        「220Hz（低いラ）」を出して<strong>「📌 基準波形を記録」</strong>を押してから、「440Hz（基準のラ）」や「880Hz（高いラ）」に切り替えてみましょう。振動数が2倍になると、同じ時間の中の<strong>波の数も2倍</strong>になることが確認できます。
+      </div>
+
+      <div class="guide-box violet">
+        <h4>③ 音色（ねいろ）＝ 波形の形</h4>
+        同じ「440Hz」、同じ音量「50%」のまま、<strong>「正弦波」「リコーダー風」「バイオリン風」「クラリネット風」</strong>を切り替えてみましょう。波全体の周期（幅）は同じまま、<strong>波の細かい形（ギザギザ具合）</strong>が変化します。
+      </div>
+
+      <div class="guide-box" style="border-color: #475569;">
+        <h4 style="color: #e2e8f0;">🎤「マイク入力」と「発振器モニター」の使い分け</h4>
+        ・<strong>発振器モニター</strong>：ノイズのない理想的な波形をクッキリ観察したいときにおすすめです。<br>
+        ・<strong>マイク入力</strong>：自分の声・音叉・リコーダーの音を観察したり、発振器から出た音を空間越しにマイクで拾う実験に使います。
+      </div>
+
+      <button id="closeGuideBottomBtn" type="button" class="modal-close-btn">実験に戻る</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 中学1年理科「音の性質」学習用
+     * リアルタイム音波オシロスコープ ＆ 発振器（ファンクションジェネレーター）
+     */
+    (function () {
+      'use strict';
+
+      // ======================================================================
+      // 1. DOM要素の参照取得
+      // ======================================================================
+      const canvas = document.getElementById('scopeCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // ヘッダー・バナー・モーダル
+      const toggleFreqDisplayBtn = document.getElementById('toggleFreqDisplayBtn');
+      const freqDot = document.getElementById('freqDot');
+      const freqDisplayStateText = document.getElementById('freqDisplayStateText');
+      const openGuideBtn = document.getElementById('openGuideBtn');
+      const guideModal = document.getElementById('guideModal');
+      const closeGuideTopBtn = document.getElementById('closeGuideTopBtn');
+      const closeGuideBottomBtn = document.getElementById('closeGuideBottomBtn');
+
+      const messageBanner = document.getElementById('messageBanner');
+      const messageBannerText = document.getElementById('messageBannerText');
+      const closeBannerBtn = document.getElementById('closeBannerBtn');
+
+      // ソース切替＆モニター表示
+      const sourceMicBtn = document.getElementById('sourceMicBtn');
+      const sourceOscBtn = document.getElementById('sourceOscBtn');
+      const activeWaveLabel = document.getElementById('activeWaveLabel');
+      const refLegendChip = document.getElementById('refLegendChip');
+      const freezeBadge = document.getElementById('freezeBadge');
+
+      const freqMonitorBox = document.getElementById('freqMonitorBox');
+      const freqMonitorSubLabel = document.getElementById('freqMonitorSubLabel');
+      const freqDisplayValue = document.getElementById('freqDisplayValue');
+      const noteDisplayValue = document.getElementById('noteDisplayValue');
+      const msPerDivText = document.getElementById('msPerDivText');
+
+      // オシロスコープ操作ボタン＆スライダー
+      const micStartStopBtn = document.getElementById('micStartStopBtn');
+      const micBtnIcon = document.getElementById('micBtnIcon');
+      const micBtnText = document.getElementById('micBtnText');
+      const freezeBtn = document.getElementById('freezeBtn');
+      const freezeBtnIcon = document.getElementById('freezeBtnIcon');
+      const freezeBtnText = document.getElementById('freezeBtnText');
+      const recordRefBtn = document.getElementById('recordRefBtn');
+      const clearRefBtn = document.getElementById('clearRefBtn');
+
+      const timeZoomSlider = document.getElementById('timeZoomSlider');
+      const timeZoomValText = document.getElementById('timeZoomValText');
+      const ampZoomSlider = document.getElementById('ampZoomSlider');
+      const ampZoomValText = document.getElementById('ampZoomValText');
+      const triggerToggleBtn = document.getElementById('triggerToggleBtn');
+      const resetScopeSettingsBtn = document.getElementById('resetScopeSettingsBtn');
+
+      // 発振器コントロール
+      const oscPlayStopBtn = document.getElementById('oscPlayStopBtn');
+      const oscPlayIcon = document.getElementById('oscPlayIcon');
+      const oscPlaySub = document.getElementById('oscPlaySub');
+      const oscVolumeSlider = document.getElementById('oscVolumeSlider');
+      const oscVolumeValText = document.getElementById('oscVolumeValText');
+      const oscFreqSlider = document.getElementById('oscFreqSlider');
+      const oscFreqValText = document.getElementById('oscFreqValText');
+
+      const fineButtons = document.querySelectorAll('.fine-btn');
+      const presetButtons = document.querySelectorAll('[data-preset-freq]');
+      const timbreButtons = document.querySelectorAll('.timbre-btn');
+
+      // ======================================================================
+      // 2. Web Audio API および アプリ状態管理
+      // ======================================================================
+      let audioCtx = null;
+
+      // マイク関連ノード
+      let micStream = null;
+      let micSourceNode = null;
+      let micAnalyser = null;
+      let isMicRunning = false;
+
+      // 発振器関連ノード
+      let oscNode = null;
+      let oscGainNode = null;     // 音量・フェード制御用
+      let oscAnalyser = null;     // 発振器の内部波形モニター用
+      let isOscPlaying = false;
+      let periodicWaveCache = {}; // 楽器音色用PeriodicWaveキャッシュ
+
+      // 観測モード・表示状態
+      let inputSource = 'mic'; // 'mic' | 'osc'
+      let isFrozen = false;
+      let useTrigger = true;
+      let showFreqDisplay = true;
+
+      // 波形バッファ
+      const FFT_SIZE = 4096;
+      const tempReadBuffer = new Float32Array(FFT_SIZE);
+      const activeWaveBuffer = new Float32Array(FFT_SIZE);
+      let referenceWaveBuffer = null;
+
+      // スケールパラメータ
+      let timeZoom = 2.0; // 1.0 〜 6.0
+      let ampZoom = 1.5;  // 0.5 〜 5.0
+
+      // 発振器パラメータ
+      let oscFrequency = 440;
+      let oscVolumePercent = 50;
+      let oscTimbre = 'sine';
+
+      const NOTE_NAMES = ['ド', 'ド#', 'レ', 'レ#', 'ミ', 'ファ', 'ファ#', 'ソ', 'ソ#', 'ラ', 'ラ#', 'シ'];
+
+      // ======================================================================
+      // 3. ユーティリティ関数
+      // ======================================================================
+      function showBanner(msg) {
+        messageBannerText.textContent = msg;
+        messageBanner.classList.remove('hidden');
+      }
+
+      closeBannerBtn.addEventListener('click', () => {
+        messageBanner.classList.add('hidden');
+      });
+
+      /**
+       * AudioContextの初期化・再開（Safari/Chromeのユーザー操作ポリシー対応）
+       */
+      async function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      /**
+       * 周波数(Hz)から音階名（例: ラ4）を算出
+       */
+      function freqToNoteName(freq) {
+        if (!freq || freq <= 0) return '--';
+        const noteNum = 12 * (Math.log(freq / 440) / Math.log(2));
+        const midi = Math.round(noteNum) + 69;
+        const noteIdx = ((midi % 12) + 12) % 12;
+        const octave = Math.floor(midi / 12) - 1;
+        return `${NOTE_NAMES[noteIdx]}${octave}`;
+      }
+
+      // ======================================================================
+      // 4. 楽器音色（PeriodicWave 倍音合成）の生成
+      // ======================================================================
+      function getInstrumentPeriodicWave(context, type) {
+        if (periodicWaveCache[type]) {
+          return periodicWaveCache[type];
+        }
+
+        // 各倍音成分（0次はDCオフセット=0、1次が基音、2次以降が倍音）
+        let harmonics = [0, 1];
+
+        switch (type) {
+          case 'recorder':
+            // リコーダー風：基音が強く、2次・3次倍音がわずかに乗る柔らかい音色
+            harmonics = [0, 1.0, 0.22, 0.08, 0.02, 0.01];
+            break;
+          case 'violin':
+            // バイオリン風：高次倍音まで豊富に含み、のこぎり波に近い複雑なギザギザ波形
+            harmonics = [0, 1.0, 0.72, 0.55, 0.42, 0.34, 0.26, 0.20, 0.15, 0.11, 0.08, 0.05];
+            break;
+          case 'clarinet':
+            // クラリネット風：閉管共鳴の特徴である「奇数次倍音（1,3,5,7...）」が強く出る波形
+            harmonics = [0, 1.0, 0.06, 0.75, 0.05, 0.48, 0.04, 0.28, 0.03, 0.14];
+            break;
+          case 'piano':
+            // ピアノ風：基音〜中次倍音がバランスよく重なり、弦の響きを持つ複合波
+            harmonics = [0, 1.0, 0.65, 0.45, 0.32, 0.18, 0.14, 0.09, 0.05, 0.03];
+            break;
+          default:
+            harmonics = [0, 1.0];
+        }
+
+        const real = new Float32Array(harmonics.length);
+        const imag = new Float32Array(harmonics.length);
+        for (let i = 0; i < harmonics.length; i++) {
+          real[i] = 0;
+          imag[i] = harmonics[i];
+        }
+
+        const wave = context.createPeriodicWave(real, imag, { disableNormalization: false });
+        periodicWaveCache[type] = wave;
+        return wave;
+      }
+
+      /**
+       * 発振器ノードに現在の音色（基本波形 or PeriodicWave）を適用
+       */
+      function applyTimbreToOscillator(osc, context, timbre) {
+        if (!osc || !context) return;
+        if (timbre === 'sine' || timbre === 'triangle' || timbre === 'sawtooth' || timbre === 'square') {
+          osc.type = timbre;
+        } else {
+          const customWave = getInstrumentPeriodicWave(context, timbre);
+          osc.setPeriodicWave(customWave);
+        }
+      }
+
+      // ======================================================================
+      // 5. 発振器（音の発生）の制御
+      // ======================================================================
+      async function startOscillator() {
+        try {
+          messageBanner.classList.add('hidden');
+          const ctxAudio = await ensureAudioContext();
+
+          // すでに動いていれば一旦クリーンアップ
+          if (oscNode) {
+            try { oscNode.stop(); oscNode.disconnect(); } catch (e) {}
+          }
+
+          oscNode = ctxAudio.createOscillator();
+          oscGainNode = ctxAudio.createGain();
+          if (!oscAnalyser) {
+            oscAnalyser = ctxAudio.createAnalyser();
+            oscAnalyser.fftSize = FFT_SIZE;
+            oscAnalyser.smoothingTimeConstant = 0;
+          }
+
+          // 周波数と音色の設定
+          oscNode.frequency.setValueAtTime(oscFrequency, ctxAudio.currentTime);
+          applyTimbreToOscillator(oscNode, ctxAudio, oscTimbre);
+
+          // ブツッというポップノイズを防ぐため、0から30msかけてフェードイン
+          const targetGain = (oscVolumePercent / 100) * 0.45; // スピーカー過大出力防止のため最大0.45にスケーリング
+          oscGainNode.gain.setValueAtTime(0.0001, ctxAudio.currentTime);
+          oscGainNode.gain.linearRampToValueAtTime(Math.max(0.0001, targetGain), ctxAudio.currentTime + 0.03);
+
+          // 接続：Oscillator -> Gain -> Analyser -> Destination(スピーカー)
+          oscNode.connect(oscGainNode);
+          oscGainNode.connect(oscAnalyser);
+          oscGainNode.connect(ctxAudio.destination);
+
+          oscNode.start();
+          isOscPlaying = true;
+
+          // マイク未起動で発振器を鳴らした場合は、自動的に「発振器モニター」へ切り替えて波形をすぐ見せる
+          if (!isMicRunning && inputSource === 'mic') {
+            setInputSource('osc');
+          }
+
+          updateOscUI();
+        } catch (err) {
+          console.error('発振器起動エラー:', err);
+          showBanner('発振器の起動に失敗しました。画面をタップしてから再度お試しください。');
+        }
+      }
+
+      function stopOscillator() {
+        if (!oscNode || !audioCtx) {
+          isOscPlaying = false;
+          updateOscUI();
+          return;
+        }
+
+        const now = audioCtx.currentTime;
+        const stoppingOsc = oscNode;
+        const stoppingGain = oscGainNode;
+
+        // 30msかけて滑らかにフェードアウト（ノイズ防止）
+        try {
+          stoppingGain.gain.cancelScheduledValues(now);
+          stoppingGain.gain.setValueAtTime(Math.max(0.0001, stoppingGain.gain.value), now);
+          stoppingGain.gain.linearRampToValueAtTime(0.0001, now + 0.03);
+          stoppingOsc.stop(now + 0.035);
+        } catch (e) {
+          try { stoppingOsc.stop(); } catch (err) {}
+        }
+
+        oscNode = null;
+        oscGainNode = null;
+        isOscPlaying = false;
+        updateOscUI();
+      }
+
+      function updateOscVolume(percent) {
+        oscVolumePercent = Math.max(0, Math.min(100, percent));
+        oscVolumeSlider.value = oscVolumePercent;
+        oscVolumeValText.textContent = `${oscVolumePercent}%`;
+
+        if (isOscPlaying && oscGainNode && audioCtx) {
+          const targetGain = (oscVolumePercent / 100) * 0.45;
+          oscGainNode.gain.setTargetAtTime(Math.max(0.0001, targetGain), audioCtx.currentTime, 0.015);
+        }
+      }
+
+      function updateOscFrequency(freq) {
+        oscFrequency = Math.max(100, Math.min(2000, Math.round(freq)));
+        oscFreqSlider.value = oscFrequency;
+        const noteName = freqToNoteName(oscFrequency);
+        oscFreqValText.textContent = `${oscFrequency} Hz（${noteName}）`;
+
+        // プリセットボタンのハイライト更新
+        presetButtons.forEach(btn => {
+          const pFreq = parseInt(btn.getAttribute('data-preset-freq'), 10);
+          if (pFreq === oscFrequency) {
+            btn.classList.add('active-freq');
+          } else {
+            btn.classList.remove('active-freq');
+          }
+        });
+
+        if (isOscPlaying && oscNode && audioCtx) {
+          oscNode.frequency.setTargetAtTime(oscFrequency, audioCtx.currentTime, 0.01);
+        }
+      }
+
+      function updateOscUI() {
+        if (isOscPlaying) {
+          oscPlayStopBtn.classList.add('playing');
+          oscPlayIcon.textContent = '■ 音を止める';
+          oscPlaySub.textContent = '発振中（スピーカー出力）';
+        } else {
+          oscPlayStopBtn.classList.remove('playing');
+          oscPlayIcon.textContent = '▶ 音を出す';
+          oscPlaySub.textContent = 'タップして発振開始';
+        }
+      }
+
+      // ======================================================================
+      // 6. マイク入力の制御
+      // ======================================================================
+      async function startMicrophone() {
+        try {
+          messageBanner.classList.add('hidden');
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showBanner('お使いのブラウザはマイク機能に対応していません。SafariやChromeをお試しください。');
+            return;
+          }
+
+          const ctxAudio = await ensureAudioContext();
+
+          // 理科実験向けに自動音量調整・ノイズ抑制をオフにして素直な波形を取得
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false
+            }
+          });
+
+          micSourceNode = ctxAudio.createMediaStreamSource(micStream);
+          micAnalyser = ctxAudio.createAnalyser();
+          micAnalyser.fftSize = FFT_SIZE;
+          micAnalyser.smoothingTimeConstant = 0;
+
+          micSourceNode.connect(micAnalyser);
+          isMicRunning = true;
+
+          // マイク開始時は自動的に入力ソースをマイクにする
+          setInputSource('mic');
+          updateMicUI();
+        } catch (err) {
+          console.error('マイクエラー:', err);
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            showBanner('マイクの使用が許可されませんでした。ブラウザの設定からマイクを許可してください。');
+          } else {
+            showBanner('マイクを開始できませんでした。他のアプリがマイクを使用していないか確認してください。');
+          }
+        }
+      }
+
+      function stopMicrophone() {
+        if (micSourceNode) {
+          try { micSourceNode.disconnect(); } catch (e) {}
+          micSourceNode = null;
+        }
+        if (micStream) {
+          micStream.getTracks().forEach(track => track.stop());
+          micStream = null;
+        }
+        micAnalyser = null;
+        isMicRunning = false;
+        updateMicUI();
+      }
+
+      function updateMicUI() {
+        if (isMicRunning) {
+          micStartStopBtn.classList.remove('btn-mic-primary');
+          micStartStopBtn.classList.add('btn-mic-running');
+          micBtnIcon.textContent = '■';
+          micBtnText.textContent = 'マイク停止';
+        } else {
+          micStartStopBtn.classList.remove('btn-mic-running');
+          micStartStopBtn.classList.add('btn-mic-primary');
+          micBtnIcon.textContent = '▶';
+          micBtnText.textContent = 'マイク測定開始';
+        }
+      }
+
+      // ======================================================================
+      // 7. 入力ソース切替（マイク入力 vs 発振器モニター）
+      // ======================================================================
+      function setInputSource(source) {
+        inputSource = source;
+
+        if (source === 'mic') {
+          sourceMicBtn.classList.add('active');
+          sourceOscBtn.classList.remove('active-osc');
+          activeWaveLabel.textContent = '現在の波形（マイク入力）';
+          freqMonitorSubLabel.textContent = '推定振動数（マイク）';
+        } else {
+          sourceMicBtn.classList.remove('active');
+          sourceOscBtn.classList.add('active-osc');
+          activeWaveLabel.textContent = '現在の波形（発振器モニター）';
+          freqMonitorSubLabel.textContent = '設定振動数（発振器）';
+        }
+      }
+
+      // ======================================================================
+      // 8. 自己相関法によるマイク入力のピッチ（振動数 Hz）推定
+      // ======================================================================
+      function estimateMicrophonePitch(buffer, sampleRate) {
+        const SIZE = 2048;
+        let rms = 0;
+        for (let i = 0; i < SIZE; i++) {
+          rms += buffer[i] * buffer[i];
+        }
+        rms = Math.sqrt(rms / SIZE);
+
+        // 無音・微小ノイズ時は判定しない
+        if (rms < 0.012) return -1;
+
+        const minPeriod = Math.floor(sampleRate / 2000); // 上限 2000Hz
+        const maxPeriod = Math.floor(sampleRate / 65);   // 下限 65Hz
+
+        let bestOffset = -1;
+        let bestCorr = 0;
+        let foundPeak = false;
+        const correlations = new Float32Array(maxPeriod + 1);
+
+        for (let offset = minPeriod; offset <= maxPeriod; offset++) {
+          let diffSum = 0;
+          for (let i = 0; i < SIZE - maxPeriod; i++) {
+            diffSum += Math.abs(buffer[i] - buffer[i + offset]);
+          }
+          const corr = 1 - (diffSum / (SIZE - maxPeriod));
+          correlations[offset] = corr;
+
+          if (corr > 0.85 && corr > bestCorr) {
+            bestCorr = corr;
+            bestOffset = offset;
+            foundPeak = true;
+          } else if (foundPeak && corr < bestCorr - 0.05) {
+            // 最初の基本周期ピークを過ぎたら確定（オクターブ誤検出防止）
+            break;
+          }
+        }
+
+        if (bestOffset > 0 && bestCorr > 0.82) {
+          const prev = correlations[bestOffset - 1] || correlations[bestOffset];
+          const curr = correlations[bestOffset];
+          const next = correlations[bestOffset + 1] || correlations[bestOffset];
+          const denom = 2 * (2 * curr - prev - next);
+          const shift = denom !== 0 ? (next - prev) / denom : 0;
+          const refinedPeriod = bestOffset + (isFinite(shift) ? shift : 0);
+          return sampleRate / refinedPeriod;
+        }
+        return -1;
+      }
+
+      // ======================================================================
+      // 9. オシロスコープ描画エンジン（Canvas）
+      // ======================================================================
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      /**
+       * トリガー同期：立ち上がりゼロクロス位置を検索して波形を静止させる
+       */
+      function findTriggerIndex(buffer, searchLen) {
+        if (!useTrigger) return 0;
+
+        let peak = 0;
+        for (let i = 0; i < searchLen; i++) {
+          const v = Math.abs(buffer[i]);
+          if (v > peak) peak = v;
+        }
+        if (peak < 0.008) return 0;
+
+        const threshold = peak * 0.12;
+        for (let i = 1; i < searchLen; i++) {
+          if (buffer[i - 1] < threshold && buffer[i] >= threshold) {
+            return i;
+          }
+        }
+        return 0;
+      }
+
+      /**
+       * 背景グリッド目盛り（時間軸・振幅軸）の描画
+       */
+      function drawGrid(width, height) {
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, width, height);
+
+        const cols = 10; // 横10マス
+        const rows = 8;  // 縦8マス
+        const stepX = width / cols;
+        const stepY = height / rows;
+
+        // グリッド線
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 1; c < cols; c++) {
+          const x = c * stepX;
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+        }
+        for (let r = 1; r < rows; r++) {
+          const y = r * stepY;
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+
+        // 中央基準線（振幅 0）
+        const midY = height / 2;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, midY);
+        ctx.lineTo(width, midY);
+        ctx.stroke();
+
+        // 中央線上の細かい目盛り刻み
+        ctx.beginPath();
+        const subDivs = cols * 5;
+        for (let k = 1; k < subDivs; k++) {
+          const tx = (width / subDivs) * k;
+          ctx.moveTo(tx, midY - 4);
+          ctx.lineTo(tx, midY + 4);
+        }
+        ctx.stroke();
+
+        // 1マスあたりの時間(ms)を計算してUI更新
+        const sampleRate = audioCtx ? audioCtx.sampleRate : 48000;
+        const visibleSamples = Math.floor(2048 / timeZoom);
+        const totalMs = (visibleSamples / sampleRate) * 1000;
+        msPerDivText.textContent = (totalMs / cols).toFixed(1);
+      }
+
+      /**
+       * 波形ライン描画（リアルタイム波形 / 基準破線波形）
+       */
+      function drawWaveLine(buffer, options) {
+        if (!buffer) return;
+
+        const { width, height, color, lineWidth, isDashed } = options;
+        const samplesToShow = Math.floor(2048 / timeZoom);
+        const searchRange = Math.max(1, Math.min(1200, buffer.length - samplesToShow));
+        const startIndex = findTriggerIndex(buffer, searchRange);
+
+        const midY = height / 2;
+        // 発振器モニターは信号レベルが安定しているため基準倍率を少し調整
+        const sourceMultiplier = inputSource === 'osc' ? 1.35 : 1.0;
+        const yScale = (height * 0.42) * ampZoom * sourceMultiplier;
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        if (isDashed) {
+          ctx.setLineDash([10, 7]);
+        } else {
+          ctx.setLineDash([]);
+        }
+
+        ctx.beginPath();
+        for (let i = 0; i < samplesToShow; i++) {
+          const idx = startIndex + i;
+          if (idx >= buffer.length) break;
+
+          const x = (i / (samplesToShow - 1)) * width;
+          let yOffset = buffer[idx] * yScale;
+          const maxClamp = height * 0.48;
+          if (yOffset > maxClamp) yOffset = maxClamp;
+          if (yOffset < -maxClamp) yOffset = -maxClamp;
+
+          const y = midY - yOffset;
+          if (i === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      /**
+       * 毎フレームの更新＆描画ループ
+       */
+      function renderLoop() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+
+        // 一時停止中でなければ、選択中の入力ソースから最新波形を取得
+        if (!isFrozen) {
+          if (inputSource === 'mic') {
+            if (isMicRunning && micAnalyser) {
+              micAnalyser.getFloatTimeDomainData(tempReadBuffer);
+              activeWaveBuffer.set(tempReadBuffer);
+
+              // 周波数推定表示
+              if (showFreqDisplay && audioCtx) {
+                const pitch = estimateMicrophonePitch(activeWaveBuffer, audioCtx.sampleRate);
+                if (pitch > 0) {
+                  freqDisplayValue.textContent = Math.round(pitch);
+                  noteDisplayValue.textContent = freqToNoteName(pitch);
+                } else {
+                  freqDisplayValue.textContent = '---';
+                  noteDisplayValue.textContent = '--';
+                }
+              }
+            } else {
+              activeWaveBuffer.fill(0);
+              freqDisplayValue.textContent = '---';
+              noteDisplayValue.textContent = '--';
+            }
+          } else if (inputSource === 'osc') {
+            if (isOscPlaying && oscAnalyser) {
+              oscAnalyser.getFloatTimeDomainData(tempReadBuffer);
+              activeWaveBuffer.set(tempReadBuffer);
+            } else {
+              activeWaveBuffer.fill(0);
+            }
+
+            // 発振器モニター時は設定中の周波数・音階を表示
+            if (showFreqDisplay) {
+              if (isOscPlaying) {
+                freqDisplayValue.textContent = oscFrequency;
+                noteDisplayValue.textContent = freqToNoteName(oscFrequency);
+              } else {
+                freqDisplayValue.textContent = `${oscFrequency}`;
+                noteDisplayValue.textContent = '停止中';
+              }
+            }
+          }
+        }
+
+        // 1. グリッド背景の描画
+        drawGrid(width, height);
+
+        // 2. 基準波形（記録された比較用波形：オレンジ破線・半透明）
+        if (referenceWaveBuffer) {
+          drawWaveLine(referenceWaveBuffer, {
+            width,
+            height,
+            color: 'rgba(251, 191, 36, 0.85)',
+            lineWidth: 3.2,
+            isDashed: true
+          });
+        }
+
+        // 3. 現在のリアルタイム波形（シアン色・太線）
+        const hasSignal = (inputSource === 'mic' && isMicRunning) || (inputSource === 'osc' && isOscPlaying) || isFrozen;
+        if (hasSignal) {
+          drawWaveLine(activeWaveBuffer, {
+            width,
+            height,
+            color: '#38bdf8',
+            lineWidth: 3.6,
+            isDashed: false
+          });
+        } else {
+          // 待機中は中央にフラットな待機ラインを描画
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, height / 2);
+          ctx.lineTo(width, height / 2);
+          ctx.stroke();
+        }
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      // ======================================================================
+      // 10. UIイベントリスナー登録
+      // ======================================================================
+
+      // 入力ソース切替
+      sourceMicBtn.addEventListener('click', () => {
+        setInputSource('mic');
+        if (!isMicRunning) {
+          startMicrophone();
+        }
+      });
+
+      sourceOscBtn.addEventListener('click', () => {
+        setInputSource('osc');
+      });
+
+      // マイク測定開始 / 停止
+      micStartStopBtn.addEventListener('click', () => {
+        if (isMicRunning) {
+          stopMicrophone();
+        } else {
+          startMicrophone();
+        }
+      });
+
+      // 一時停止（フリーズ）
+      freezeBtn.addEventListener('click', () => {
+        isFrozen = !isFrozen;
+        if (isFrozen) {
+          freezeBtn.classList.add('frozen');
+          freezeBtnIcon.textContent = '▶';
+          freezeBtnText.textContent = '再開する';
+          freezeBadge.classList.remove('hidden');
+        } else {
+          freezeBtn.classList.remove('frozen');
+          freezeBtnIcon.textContent = '⏸';
+          freezeBtnText.textContent = '一時停止';
+          freezeBadge.classList.add('hidden');
+        }
+      });
+
+      // 基準波形を記録
+      recordRefBtn.addEventListener('click', () => {
+        referenceWaveBuffer = new Float32Array(activeWaveBuffer);
+        refLegendChip.classList.remove('hidden');
+        clearRefBtn.disabled = false;
+      });
+
+      // 基準波形を消去
+      clearRefBtn.addEventListener('click', () => {
+        referenceWaveBuffer = null;
+        refLegendChip.classList.add('hidden');
+        clearRefBtn.disabled = true;
+      });
+
+      // 時間軸ズームスライダー
+      timeZoomSlider.addEventListener('input', (e) => {
+        timeZoom = parseFloat(e.target.value);
+        timeZoomValText.textContent = timeZoom === 2 ? '標準 (2.0x)' : `${timeZoom.toFixed(1)}x`;
+      });
+
+      // 縦軸ズームスライダー
+      ampZoomSlider.addEventListener('input', (e) => {
+        ampZoom = parseFloat(e.target.value);
+        ampZoomValText.textContent = `${ampZoom.toFixed(2).replace(/\.00$/, '.0')}倍`;
+      });
+
+      // トリガー同期 ON/OFF
+      triggerToggleBtn.addEventListener('click', () => {
+        useTrigger = !useTrigger;
+        if (useTrigger) {
+          triggerToggleBtn.textContent = 'ON';
+          triggerToggleBtn.classList.remove('off');
+        } else {
+          triggerToggleBtn.textContent = 'OFF';
+          triggerToggleBtn.classList.add('off');
+        }
+      });
+
+      // 表示設定を標準に戻す
+      resetScopeSettingsBtn.addEventListener('click', () => {
+        timeZoom = 2.0;
+        timeZoomSlider.value = 2.0;
+        timeZoomValText.textContent = '標準 (2.0x)';
+
+        ampZoom = 1.5;
+        ampZoomSlider.value = 1.5;
+        ampZoomValText.textContent = '1.5倍';
+
+        useTrigger = true;
+        triggerToggleBtn.textContent = 'ON';
+        triggerToggleBtn.classList.remove('off');
+      });
+
+      // 発振器：再生 / 停止トグル
+      oscPlayStopBtn.addEventListener('click', () => {
+        if (isOscPlaying) {
+          stopOscillator();
+        } else {
+          startOscillator();
+        }
+      });
+
+      // 発振器：音量スライダー
+      oscVolumeSlider.addEventListener('input', (e) => {
+        updateOscVolume(parseInt(e.target.value, 10));
+      });
+
+      // 発振器：周波数スライダー
+      oscFreqSlider.addEventListener('input', (e) => {
+        updateOscFrequency(parseInt(e.target.value, 10));
+      });
+
+      // 発振器：周波数微調整ボタン（-10Hz / -1Hz / +1Hz / +10Hz）
+      fineButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const delta = parseInt(btn.getAttribute('data-freq-delta'), 10);
+          updateOscFrequency(oscFrequency + delta);
+        });
+      });
+
+      // 発振器：周波数・音階プリセットボタン
+      presetButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetFreq = parseInt(btn.getAttribute('data-preset-freq'), 10);
+          updateOscFrequency(targetFreq);
+        });
+      });
+
+      // 発振器：音色（波形・楽器）選択ボタン
+      timbreButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const selectedTimbre = btn.getAttribute('data-timbre');
+          oscTimbre = selectedTimbre;
+
+          timbreButtons.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          if (isOscPlaying && oscNode && audioCtx) {
+            applyTimbreToOscillator(oscNode, audioCtx, oscTimbre);
+          }
+        });
+      });
+
+      // Hz・音階表示 ON/OFF切替
+      toggleFreqDisplayBtn.addEventListener('click', () => {
+        showFreqDisplay = !showFreqDisplay;
+        if (showFreqDisplay) {
+          freqDisplayStateText.textContent = 'ON';
+          freqDot.classList.remove('off');
+          toggleFreqDisplayBtn.classList.add('active-emerald');
+          freqMonitorBox.classList.remove('hidden');
+        } else {
+          freqDisplayStateText.textContent = 'OFF';
+          freqDot.classList.add('off');
+          toggleFreqDisplayBtn.classList.remove('active-emerald');
+          freqMonitorBox.classList.add('hidden');
+        }
+      });
+
+      // 実験ガイドモーダル開閉
+      openGuideBtn.addEventListener('click', () => {
+        guideModal.classList.remove('hidden');
+      });
+      closeGuideTopBtn.addEventListener('click', () => {
+        guideModal.classList.add('hidden');
+      });
+      closeGuideBottomBtn.addEventListener('click', () => {
+        guideModal.classList.add('hidden');
+      });
+      guideModal.addEventListener('click', (e) => {
+        if (e.target === guideModal) {
+          guideModal.classList.add('hidden');
+        }
+      });
+
+      // ======================================================================
+      // 11. 初期化実行
+      // ======================================================================
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        updateOscFrequency(440);
+        updateOscVolume(50);
+        requestAnimationFrame(renderLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
